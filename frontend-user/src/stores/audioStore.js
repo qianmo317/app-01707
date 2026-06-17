@@ -1,16 +1,41 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
+
+const STORAGE_KEY = 'audio-viz-store'
+
+const loadFromStorage = () => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    return saved ? JSON.parse(saved) : {}
+  } catch {
+    return {}
+  }
+}
+
+const saveToStorage = (state) => {
+  try {
+    const data = {
+      volume: state.volume,
+      currentEffect: state.currentEffect,
+      isLoop: state.isLoop
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+  } catch {}
+}
 
 export const useAudioStore = defineStore('audio', () => {
+  const saved = loadFromStorage()
+
   // 状态
   const audioFile = ref(null)
   const fileName = ref('')
   const isPlaying = ref(false)
   const currentTime = ref(0)
   const duration = ref(0)
-  const volume = ref(0.8)
-  const currentEffect = ref('waveOcean')
+  const volume = ref(saved.volume ?? 0.8)
+  const currentEffect = ref(saved.currentEffect ?? 'waveOcean')
   const isLoading = ref(false)
+  const isLoop = ref(saved.isLoop ?? false)
 
   // 可用的可视化效果
   const effects = ref([
@@ -91,6 +116,14 @@ export const useAudioStore = defineStore('audio', () => {
     isLoading.value = loading
   }
 
+  const toggleLoop = () => {
+    isLoop.value = !isLoop.value
+  }
+
+  const setLoop = (value) => {
+    isLoop.value = value
+  }
+
   const reset = () => {
     audioFile.value = null
     fileName.value = ''
@@ -98,6 +131,17 @@ export const useAudioStore = defineStore('audio', () => {
     currentTime.value = 0
     duration.value = 0
   }
+
+  watch(
+    [volume, currentEffect, isLoop],
+    () => {
+      saveToStorage({
+        volume: volume.value,
+        currentEffect: currentEffect.value,
+        isLoop: isLoop.value
+      })
+    }
+  )
 
   return {
     // 状态
@@ -109,6 +153,7 @@ export const useAudioStore = defineStore('audio', () => {
     volume,
     currentEffect,
     isLoading,
+    isLoop,
     effects,
     // 计算属性
     progress,
@@ -121,6 +166,8 @@ export const useAudioStore = defineStore('audio', () => {
     setVolume,
     setEffect,
     setLoading,
+    toggleLoop,
+    setLoop,
     reset
   }
 })

@@ -151,8 +151,21 @@
           </el-icon>
         </button>
 
-        <!-- 占位 -->
-        <div class="spacer"></div>
+        <!-- 循环按钮 -->
+        <button 
+          class="loop-btn"
+          :class="{ active: audioStore.isLoop }"
+          @click="audioStore.toggleLoop()"
+          :title="audioStore.isLoop ? '关闭单曲循环' : '开启单曲循环'"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+            <path d="M17 2l4 4-4 4"/>
+            <path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+            <path d="M7 22l-4-4 4-4"/>
+            <path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+          </svg>
+          <span class="loop-dot" v-if="audioStore.isLoop"></span>
+        </button>
       </div>
     </div>
 
@@ -434,10 +447,23 @@ const toggleMute = () => {
   }
 }
 
-const handleEnded = () => {
-  audioStore.setPlaying(false)
-  audioStore.setCurrentTime(0)
-  if (audioElement.value) audioElement.value.currentTime = 0
+const handleEnded = async () => {
+  if (audioStore.isLoop) {
+    if (audioElement.value) {
+      audioElement.value.currentTime = 0
+      try {
+        await audioElement.value.play()
+        audioStore.setPlaying(true)
+      } catch (error) {
+        audioStore.setPlaying(false)
+        logger.warn('Loop replay failed:', error)
+      }
+    }
+  } else {
+    audioStore.setPlaying(false)
+    audioStore.setCurrentTime(0)
+    if (audioElement.value) audioElement.value.currentTime = 0
+  }
 }
 
 const handleAudioError = () => {}
@@ -938,8 +964,51 @@ onUnmounted(async () => { await cleanupResources() })
   }
 }
 
-.spacer {
+.loop-btn {
+  position: relative;
   width: 140px;
+  height: 48px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: $radius-full;
+  color: $text-muted;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all $transition-normal;
+
+  &:hover {
+    color: $text-secondary;
+    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  &.active {
+    color: $accent-cyan;
+    border-color: rgba($accent-cyan, 0.4);
+    background: rgba($accent-cyan, 0.08);
+    box-shadow: 0 0 20px rgba($accent-cyan, 0.15);
+
+    &:hover {
+      color: $accent-cyan;
+      border-color: rgba($accent-cyan, 0.6);
+      background: rgba($accent-cyan, 0.12);
+      box-shadow: 0 0 30px rgba($accent-cyan, 0.25);
+    }
+  }
+
+  .loop-dot {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: $accent-cyan;
+    box-shadow: 0 0 6px rgba($accent-cyan, 0.8);
+  }
 }
 
 // 响应式
@@ -956,7 +1025,7 @@ onUnmounted(async () => { await cleanupResources() })
     display: none;
   }
   
-  .spacer {
+  .loop-btn {
     display: none;
   }
   
