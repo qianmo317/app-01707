@@ -151,8 +151,21 @@
           </el-icon>
         </button>
 
-        <!-- 占位 -->
-        <div class="spacer"></div>
+        <!-- 循环按钮 -->
+        <button 
+          class="loop-btn"
+          :class="{ active: audioStore.isLoop }"
+          @click="audioStore.toggleLoop()"
+          :title="audioStore.isLoop ? '关闭单曲循环' : '开启单曲循环'"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em">
+            <path d="M17 2l4 4-4 4"/>
+            <path d="M3 11v-1a4 4 0 014-4h14"/>
+            <path d="M7 22l-4-4 4-4"/>
+            <path d="M21 13v1a4 4 0 01-4 4H3"/>
+          </svg>
+          <span class="loop-dot" v-if="audioStore.isLoop"></span>
+        </button>
       </div>
     </div>
 
@@ -434,10 +447,22 @@ const toggleMute = () => {
   }
 }
 
-const handleEnded = () => {
-  audioStore.setPlaying(false)
-  audioStore.setCurrentTime(0)
-  if (audioElement.value) audioElement.value.currentTime = 0
+const handleEnded = async () => {
+  if (audioStore.isLoop && audioElement.value) {
+    audioElement.value.currentTime = 0
+    audioStore.setCurrentTime(0)
+    try {
+      await audioElement.value.play()
+      audioStore.setPlaying(true)
+    } catch (error) {
+      audioStore.setPlaying(false)
+      logger.error('Loop replay failed:', error)
+    }
+  } else {
+    audioStore.setPlaying(false)
+    audioStore.setCurrentTime(0)
+    if (audioElement.value) audioElement.value.currentTime = 0
+  }
 }
 
 const handleAudioError = () => {}
@@ -938,8 +963,43 @@ onUnmounted(async () => { await cleanupResources() })
   }
 }
 
-.spacer {
-  width: 140px;
+.loop-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: none;
+  color: $text-secondary;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-sm;
+  transition: all $transition-fast;
+
+  &:hover {
+    color: $text-primary;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  &.active {
+    color: $accent-cyan;
+    background: rgba($accent-cyan, 0.15);
+
+    &:hover {
+      background: rgba($accent-cyan, 0.25);
+    }
+  }
+
+  .loop-dot {
+    position: absolute;
+    bottom: 4px;
+    width: 4px;
+    height: 4px;
+    background: $accent-cyan;
+    border-radius: 50%;
+    box-shadow: 0 0 6px rgba($accent-cyan, 0.8);
+  }
 }
 
 // 响应式
@@ -956,9 +1016,7 @@ onUnmounted(async () => { await cleanupResources() })
     display: none;
   }
   
-  .spacer {
-    display: none;
-  }
+
   
   .play-btn {
     width: 64px;
