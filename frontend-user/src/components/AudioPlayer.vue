@@ -152,7 +152,16 @@
         </button>
 
         <!-- 占位 -->
-        <div class="spacer"></div>
+        <div class="loop-control">
+          <button
+            class="loop-btn"
+            :class="{ active: audioStore.isLooping }"
+            @click="toggleLoop"
+            :title="audioStore.isLooping ? '关闭单曲循环' : '开启单曲循环'"
+          >
+            <el-icon :size="18"><RefreshRight /></el-icon>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -434,10 +443,32 @@ const toggleMute = () => {
   }
 }
 
-const handleEnded = () => {
-  audioStore.setPlaying(false)
-  audioStore.setCurrentTime(0)
-  if (audioElement.value) audioElement.value.currentTime = 0
+const toggleLoop = () => {
+  audioStore.toggleLoop()
+  ElMessage.info({
+    message: audioStore.isLooping ? '🔁 已开启单曲循环' : '已关闭单曲循环',
+    offset: 60
+  })
+}
+
+const handleEnded = async () => {
+  if (audioStore.isLooping && audioElement.value?.src) {
+    try {
+      if (audioContext?.state === 'suspended') {
+        await audioContext.resume()
+      }
+      audioElement.value.currentTime = 0
+      audioStore.setCurrentTime(0)
+      await audioElement.value.play()
+      audioStore.setPlaying(true)
+    } catch (error) {
+      audioStore.setPlaying(false)
+    }
+  } else {
+    audioStore.setPlaying(false)
+    audioStore.setCurrentTime(0)
+    if (audioElement.value) audioElement.value.currentTime = 0
+  }
 }
 
 const handleAudioError = () => {}
@@ -938,8 +969,46 @@ onUnmounted(async () => { await cleanupResources() })
   }
 }
 
-.spacer {
+.loop-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   width: 140px;
+}
+
+.loop-btn {
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: $text-secondary;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-sm;
+  transition: all $transition-fast;
+
+  &:hover {
+    color: $text-primary;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  &.active {
+    color: $accent-cyan;
+    background: rgba($accent-cyan, 0.12);
+    border-color: rgba($accent-cyan, 0.4);
+    box-shadow: 0 0 16px rgba($accent-cyan, 0.4);
+
+    .el-icon {
+      animation: rotate 3s linear infinite;
+    }
+
+    &:hover {
+      background: rgba($accent-cyan, 0.18);
+      box-shadow: 0 0 24px rgba($accent-cyan, 0.55);
+    }
+  }
 }
 
 // 响应式
@@ -956,7 +1025,7 @@ onUnmounted(async () => { await cleanupResources() })
     display: none;
   }
   
-  .spacer {
+  .loop-control {
     display: none;
   }
   

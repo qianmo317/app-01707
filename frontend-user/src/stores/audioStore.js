@@ -1,6 +1,24 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
+const LOOP_STORAGE_KEY = 'audio-visualizer:loop'
+
+const readLoopFromStorage = () => {
+  try {
+    return localStorage.getItem(LOOP_STORAGE_KEY) === 'true'
+  } catch (e) {
+    return false
+  }
+}
+
+const persistLoop = (value) => {
+  try {
+    localStorage.setItem(LOOP_STORAGE_KEY, String(value))
+  } catch (e) {
+    // 忽略存储异常（如隐私模式）
+  }
+}
+
 export const useAudioStore = defineStore('audio', () => {
   // 状态
   const audioFile = ref(null)
@@ -11,6 +29,7 @@ export const useAudioStore = defineStore('audio', () => {
   const volume = ref(0.8)
   const currentEffect = ref('waveOcean')
   const isLoading = ref(false)
+  const isLooping = ref(readLoopFromStorage())
 
   // 可用的可视化效果
   const effects = ref([
@@ -91,6 +110,16 @@ export const useAudioStore = defineStore('audio', () => {
     isLoading.value = loading
   }
 
+  const toggleLoop = () => {
+    isLooping.value = !isLooping.value
+    persistLoop(isLooping.value)
+  }
+
+  const setLooping = (value) => {
+    isLooping.value = value
+    persistLoop(isLooping.value)
+  }
+
   const reset = () => {
     audioFile.value = null
     fileName.value = ''
@@ -109,6 +138,7 @@ export const useAudioStore = defineStore('audio', () => {
     volume,
     currentEffect,
     isLoading,
+    isLooping,
     effects,
     // 计算属性
     progress,
@@ -121,6 +151,8 @@ export const useAudioStore = defineStore('audio', () => {
     setVolume,
     setEffect,
     setLoading,
+    toggleLoop,
+    setLooping,
     reset
   }
 })

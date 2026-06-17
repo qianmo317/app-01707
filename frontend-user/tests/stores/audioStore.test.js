@@ -2,10 +2,30 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useAudioStore } from '@/stores/audioStore'
 
+// 当前 vitest 的 jsdom 环境不会注入 localStorage，这里提供一份内存版兜底，
+// 仅在原生 localStorage 缺失时启用，以便覆盖 store 的持久化逻辑。
+if (typeof globalThis.localStorage === 'undefined' || !globalThis.localStorage) {
+  const memory = new Map()
+  const localStorageMock = {
+    getItem: (key) => (memory.has(key) ? memory.get(key) : null),
+    setItem: (key, value) => { memory.set(key, String(value)) },
+    removeItem: (key) => { memory.delete(key) },
+    clear: () => { memory.clear() },
+    key: (index) => Array.from(memory.keys())[index] ?? null,
+    get length() { return memory.size }
+  }
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: localStorageMock,
+    writable: true,
+    configurable: true
+  })
+}
+
 describe('AudioStore', () => {
   let store
 
   beforeEach(() => {
+    localStorage.clear()
     setActivePinia(createPinia())
     store = useAudioStore()
   })
@@ -20,6 +40,7 @@ describe('AudioStore', () => {
       expect(store.volume).toBe(0.8)
       expect(store.currentEffect).toBe('waveOcean')
       expect(store.isLoading).toBe(false)
+      expect(store.isLooping).toBe(false)
     })
 
     it('should have 5 effects defined', () => {
@@ -87,6 +108,62 @@ describe('AudioStore', () => {
     })
   })
 
+  describe('toggleLoop', () => {
+    it('should toggle loop state', () => {
+      expect(store.isLooping).toBe(false)
+      store.toggleLoop()
+      expect(store.isLooping).toBe(true)
+      store.toggleLoop()
+      expect(store.isLooping).toBe(false)
+    })
+
+    it('should persist loop state to localStorage', () => {
+      store.toggleLoop()
+      expect(localStorage.getItem('audio-visualizer:loop')).toBe('true')
+      store.toggleLoop()
+      expect(localStorage.getItem('audio-visualizer:loop')).toBe('false')
+    })
+  })
+
+  describe('setLooping', () => {
+    it('should set loop state explicitly', () => {
+      store.setLooping(true)
+      expect(store.isLooping).toBe(true)
+      store.setLooping(false)
+      expect(store.isLooping).toBe(false)
+    })
+
+    it('should persist loop state to localStorage', () => {
+      store.setLooping(true)
+      expect(localStorage.getItem('audio-visualizer:loop')).toBe('true')
+      store.setLooping(false)
+      expect(localStorage.getItem('audio-visualizer:loop')).toBe('false')
+    })
+  })
+
+  describe('loop state persistence', () => {
+    it('should initialize isLooping from localStorage', () => {
+      localStorage.setItem('audio-visualizer:loop', 'true')
+      setActivePinia(createPinia())
+      const freshStore = useAudioStore()
+      expect(freshStore.isLooping).toBe(true)
+    })
+
+    it('should default to false when localStorage is empty', () => {
+      localStorage.removeItem('audio-visualizer:loop')
+      setActivePinia(createPinia())
+      const freshStore = useAudioStore()
+      expect(freshStore.isLooping).toBe(false)
+    })
+
+    it('should default to false when localStorage value is invalid', () => {
+      localStorage.setItem('audio-visualizer:loop', 'not-a-bool')
+      setActivePinia(createPinia())
+      const freshStore = useAudioStore()
+      expect(freshStore.isLooping).toBe(false)
+    })
+  })
+
   describe('reset', () => {
     it('should reset all audio-related state', () => {
       // Set some values
@@ -106,12 +183,14 @@ describe('AudioStore', () => {
       expect(store.duration).toBe(0)
     })
 
-    it('should not reset volume and effect', () => {
+    it('should not reset volume, effect and loop', () => {
       store.setVolume(0.5)
       store.setEffect('starryNight')
+      store.setLooping(true)
       store.reset()
       expect(store.volume).toBe(0.5)
       expect(store.currentEffect).toBe('starryNight')
+      expect(store.isLooping).toBe(true)
     })
   })
 
