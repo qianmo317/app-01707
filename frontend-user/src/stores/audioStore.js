@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
+
+const LOOP_STORAGE_KEY = 'audioViz_loop'
 
 export const useAudioStore = defineStore('audio', () => {
   // 状态
@@ -11,6 +13,7 @@ export const useAudioStore = defineStore('audio', () => {
   const volume = ref(0.8)
   const currentEffect = ref('waveOcean')
   const isLoading = ref(false)
+  const isLoop = ref(false)
 
   // 可用的可视化效果
   const effects = ref([
@@ -91,6 +94,14 @@ export const useAudioStore = defineStore('audio', () => {
     isLoading.value = loading
   }
 
+  const toggleLoop = () => {
+    isLoop.value = !isLoop.value
+  }
+
+  const setLoop = (loop) => {
+    isLoop.value = loop
+  }
+
   const reset = () => {
     audioFile.value = null
     fileName.value = ''
@@ -98,6 +109,27 @@ export const useAudioStore = defineStore('audio', () => {
     currentTime.value = 0
     duration.value = 0
   }
+
+  const initFromStorage = () => {
+    try {
+      const stored = localStorage.getItem(LOOP_STORAGE_KEY)
+      if (stored !== null) {
+        isLoop.value = stored === 'true'
+      }
+    } catch (e) {
+      console.warn('Failed to read loop state from localStorage:', e)
+    }
+  }
+
+  watch(isLoop, (newVal) => {
+    try {
+      localStorage.setItem(LOOP_STORAGE_KEY, String(newVal))
+    } catch (e) {
+      console.warn('Failed to save loop state to localStorage:', e)
+    }
+  })
+
+  initFromStorage()
 
   return {
     // 状态
@@ -109,6 +141,7 @@ export const useAudioStore = defineStore('audio', () => {
     volume,
     currentEffect,
     isLoading,
+    isLoop,
     effects,
     // 计算属性
     progress,
@@ -121,6 +154,8 @@ export const useAudioStore = defineStore('audio', () => {
     setVolume,
     setEffect,
     setLoading,
+    toggleLoop,
+    setLoop,
     reset
   }
 })
