@@ -151,8 +151,20 @@
           </el-icon>
         </button>
 
-        <!-- 占位 -->
-        <div class="spacer"></div>
+        <!-- 单曲循环按钮 -->
+        <button 
+          class="loop-btn"
+          :class="{ active: audioStore.isLoop }"
+          @click="audioStore.toggleLoop()"
+          :title="audioStore.isLoop ? '关闭单曲循环' : '开启单曲循环'"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+            <path d="M17 2l4 4-4 4"/>
+            <path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+            <path d="M7 22l-4-4 4-4"/>
+            <path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+          </svg>
+        </button>
       </div>
     </div>
 
@@ -435,9 +447,17 @@ const toggleMute = () => {
 }
 
 const handleEnded = () => {
-  audioStore.setPlaying(false)
-  audioStore.setCurrentTime(0)
-  if (audioElement.value) audioElement.value.currentTime = 0
+  if (audioStore.isLoop) {
+    if (audioElement.value) {
+      audioElement.value.currentTime = 0
+      audioElement.value.play().catch(() => {})
+    }
+    audioStore.setCurrentTime(0)
+  } else {
+    audioStore.setPlaying(false)
+    audioStore.setCurrentTime(0)
+    if (audioElement.value) audioElement.value.currentTime = 0
+  }
 }
 
 const handleAudioError = () => {}
@@ -451,7 +471,9 @@ const removeFile = async () => {
   ElMessage.info({ message: '已移除音频', offset: 60 })
 }
 
-onMounted(() => {})
+onMounted(() => {
+  audioStore.initLoopFromStorage()
+})
 onUnmounted(async () => { await cleanupResources() })
 </script>
 
@@ -940,6 +962,42 @@ onUnmounted(async () => { await cleanupResources() })
 
 .spacer {
   width: 140px;
+}
+
+.loop-btn {
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: none;
+  color: $text-secondary;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-sm;
+  transition: all $transition-fast;
+  position: relative;
+
+  &:hover {
+    color: $text-primary;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  &.active {
+    color: $accent-cyan;
+    background: rgba($accent-cyan, 0.15);
+
+    &::after {
+      content: '1';
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      color: $accent-cyan;
+    }
+  }
 }
 
 // 响应式
